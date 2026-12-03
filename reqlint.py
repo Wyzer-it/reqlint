@@ -13,7 +13,7 @@ import sys
 from dataclasses import dataclass, field, asdict
 from typing import List, Optional
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 AMBIGUOUS_WORDS = {
     "appropriate", "adequate", "sufficient", "reasonable", "acceptable",
@@ -63,7 +63,9 @@ class LineReport:
 
 def check_ambiguous_words(text: str) -> list:
     lowered = text.lower()
-    hits = [w for w in AMBIGUOUS_WORDS if re.search(rf"\b{re.escape(w)}\b", lowered)]
+    # Sorted so findings come out in the same order on every run (a set's
+    # iteration order changes between processes).
+    hits = [w for w in sorted(AMBIGUOUS_WORDS) if re.search(rf"\b{re.escape(w)}\b", lowered)]
     return [
         Finding("ambiguous-word", "medium",
                 f'Ambiguous term "{w}" — replace with a measurable criterion.', span=w)
@@ -74,7 +76,7 @@ def check_ambiguous_words(text: str) -> list:
 def check_modal_strength(text: str) -> list:
     lowered = text.lower()
     findings = []
-    for w in WEAK_MODALS:
+    for w in sorted(WEAK_MODALS):
         if re.search(rf"\b{re.escape(w)}\b", lowered):
             findings.append(Finding(
                 "weak-modal", "high",
@@ -86,7 +88,7 @@ def check_modal_strength(text: str) -> list:
 
 def check_missing_units(text: str) -> list:
     lowered = text.lower()
-    hits = [w for w in UNIT_HINT_WORDS if re.search(rf"\b{re.escape(w)}\b", lowered)]
+    hits = [w for w in sorted(UNIT_HINT_WORDS) if re.search(rf"\b{re.escape(w)}\b", lowered)]
     if hits and not UNIT_PATTERN.search(text):
         return [Finding(
             "missing-unit", "high",
@@ -135,6 +137,10 @@ _LEAD_IN_RE = re.compile(
 _TRAILING_TRIGGER_RE = re.compile(
     r"\b(when|while|if)\b(?!\s+(?:possible|practical|required|needed|applicable))", re.I
 )
+# End of a sentence: ". " (or ! ?) followed by a capital letter or markup, or an
+# reStructuredText note marker (" .. note::"). Abbreviations such as "e.g. x"
+# are not split because the next word is lower case.
+_SENTENCE_END_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z`*:\[(])|\s\.\.\s")
 _WEAK_MODAL_RE = re.compile(rf"\b({'|'.join(re.escape(w) for w in sorted(WEAK_MODALS))})\b", re.I)
 
 _FORM_BY_KEYWORD = {
@@ -190,7 +196,10 @@ def match_ears(text: str) -> EarsParts:
             lead_in = re.sub(r"\s+", " ", m.group(1))
 
     trailing = ""
-    t = _TRAILING_TRIGGER_RE.search(after)
+    # Only the sentence that holds the first "shall" can carry a trailing
+    # condition. A later sentence's own "If ..." / "When ..." opens a new
+    # statement and is not a condition on this one.
+    t = _TRAILING_TRIGGER_RE.search(_SENTENCE_END_RE.split(after, 1)[0])
     if t:
         trailing = t.group(1).lower()
 

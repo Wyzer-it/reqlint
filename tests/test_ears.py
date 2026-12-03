@@ -259,3 +259,53 @@ def test_line_numbers_still_skip_blank_lines_but_file_lines_do_not(spec):
     reports = reqlint.lint_file(str(spec))
     assert [r.line_number for r in reports] == [1, 2, 3]
     assert [r.file_line for r in reports] == [1, 3, 4]
+
+
+# --- 0.3.1: conditions in a later sentence are not trailing conditions -------
+
+@pytest.mark.parametrize("text", [
+    "If the primary process receives a termination signal, it shall call the shutdown function. "
+    "If a secondary process receives a termination signal, it shall terminate itself.",
+    "The Persistency shall support atomic writes. .. note:: Either all pairs are written when the "
+    "write succeeds or none.",
+    "The time feature shall provide an API to read the accuracy qualifier. Note: the qualifier "
+    "shall reflect the accuracy when synchronised.",
+    "Software Compute Units shall handle any exceptions inside the interface functions. "
+    "Software Compute Units shall signal an error if they fail.",
+])
+def test_a_condition_in_a_later_sentence_is_not_a_trailing_condition(text):
+    assert "ears-no-template" not in ears_rules(text)
+    assert reqlint.match_ears(text).trailing_trigger == ""
+
+
+@pytest.mark.parametrize("text", [
+    "The system shall respond when the user clicks save. The log shall be kept.",
+    "The ECU shall reset while the watchdog is stale. Note: see the safety manual.",
+])
+def test_a_trailing_condition_in_the_first_sentence_is_still_flagged(text):
+    assert "ears-no-template" in ears_rules(text)
+
+
+def test_an_abbreviation_does_not_end_the_sentence():
+    # "e.g." is followed by a lower-case word, so the condition stays in the sentence.
+    assert "ears-no-template" in ears_rules("The unit shall log faults, e.g. when the bus fails.")
+
+
+# --- 0.3.1: output order does not depend on hash randomisation --------------
+
+def test_findings_come_out_in_the_same_order_in_every_process(tmp_path):
+    p = tmp_path / "s.txt"
+    p.write_text("The UI should be fast, efficient, flexible, robust and appropriate.\n")
+    outputs = set()
+    for seed in ("0", "1", "2", "3", "4", "5"):
+        r = subprocess.run([sys.executable, REQLINT_PY, str(p), "--json"], capture_output=True,
+                           text=True, env={"PYTHONHASHSEED": seed, "PATH": ""})
+        assert r.returncode == 0, r.stderr
+        outputs.add(r.stdout)
+    assert len(outputs) == 1
+
+
+def test_ambiguous_words_are_reported_alphabetically():
+    findings = reqlint.lint_line(1, "The UI shall be flexible, efficient and robust.").findings
+    words = [f.span for f in findings if f.rule == "ambiguous-word"]
+    assert words == sorted(words) and len(words) == 3

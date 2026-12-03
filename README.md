@@ -97,7 +97,7 @@ The ambiguity word lists are plain sets at the top of `reqlint.py`, informed by 
 | `ears-no-template` | medium | the line opens with a non-EARS lead-in ("Upon…", "After…", "Unless…") or puts a condition after `shall` |
 | `ears-missing-system` | high | nothing names the subject before `shall` |
 | `ears-no-response` | high | nothing follows `shall`, or a condition has no `shall` clause at all |
-| `ears-multiple-shall` | high | more than one `shall` on a line — write one requirement per line |
+| `ears-multiple-shall` | high | more than one `shall` on a line — assumes one requirement per line, so text with several sentences (or a note that repeats `shall`) is flagged |
 | `ears-too-many-preconditions` | medium | more than three conditions before `shall` (change with `--max-preconditions`) |
 
 `--json` output includes an `ears_form` field per line: the form the requirement conforms to, or `null`.
@@ -161,7 +161,7 @@ pip install pytest
 pytest
 ```
 
-84 tests cover each rule's true and false positives, blank-line handling, the
+93 tests cover each rule's true and false positives, blank-line handling, the
 `--fail-on` exit codes, rule selection, and the JSON and GitHub output. CI runs them on Python 3.8, 3.10,
 3.12 and 3.13.
 
