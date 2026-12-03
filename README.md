@@ -77,13 +77,45 @@ One requirement per line. That's the whole input format.
 | `missing-unit` | high | "shall be fast" with no ms/s/%/Hz anywhere in the line |
 | `vague-pronoun` | low | "It shall…", "This shall…" — the subject is missing |
 
-The word lists come from the [INCOSE Guide for Writing Requirements](https://www.incose.org/) and common EARS-syntax conventions. They live at the top of `reqlint.py` as plain sets — edit them to match your house style.
+The ambiguity word lists are plain sets at the top of `reqlint.py`, informed by common requirements-writing practice — edit them to match your house style. They are not a copy of any standard, and `reqlint` is not endorsed by or certified against INCOSE or any other body.
+
+### EARS structure rules
+
+`reqlint` also checks the shape of each requirement against the EARS (Easy Approach to Requirements Syntax) templates described by Mavin et al., *Easy Approach to Requirements Syntax (EARS)*, RE'09. The forms it recognises:
+
+| Form | Shape |
+|------|-------|
+| ubiquitous | `The <system> shall <response>` |
+| event-driven | `When <trigger>, the <system> shall <response>` |
+| state-driven | `While <state>, the <system> shall <response>` |
+| unwanted behaviour | `If <condition>, then the <system> shall <response>` |
+| optional feature | `Where <feature>, the <system> shall <response>` |
+| complex | a combination, e.g. `While <state>, when <trigger>, the <system> shall <response>` |
+
+| Rule | Severity | Fires when |
+|------|----------|------------|
+| `ears-no-template` | medium | the line opens with a non-EARS lead-in ("Upon…", "After…", "Unless…") or puts a condition after `shall` |
+| `ears-missing-system` | high | nothing names the subject before `shall` |
+| `ears-no-response` | high | nothing follows `shall`, or a condition has no `shall` clause at all |
+| `ears-multiple-shall` | high | more than one `shall` on a line — write one requirement per line |
+| `ears-too-many-preconditions` | medium | more than three conditions before `shall` (change with `--max-preconditions`) |
+
+`--json` output includes an `ears_form` field per line: the form the requirement conforms to, or `null`.
+
+Known limits: this is pattern matching on one line, not a parser. A leading requirement ID such as `REQ-12:` is read as part of the subject, so put IDs in a separate column or strip them first. Lines with no `shall` and no condition keyword get no EARS findings; `weak-modal` covers `should` and friends.
+
+```bash
+reqlint spec.txt --profile ears            # structure checks only
+reqlint spec.txt --ignore ears-            # the 0.1.x behaviour
+reqlint spec.txt --select weak-modal,ears- # pick rules by id or prefix
+```
 
 ## In CI
 
 ```bash
 python3 reqlint.py requirements.txt --fail-on high   # exit 1 if any high-severity finding
 python3 reqlint.py requirements.txt --json           # machine-readable, for dashboards
+python3 reqlint.py requirements.txt --format github  # inline annotations on pull requests
 ```
 
 As a GitHub Actions gate:
@@ -129,8 +161,8 @@ pip install pytest
 pytest
 ```
 
-35 tests cover each rule's true and false positives, blank-line handling, the
-`--fail-on` exit codes, and the JSON output. CI runs them on Python 3.8, 3.10,
+84 tests cover each rule's true and false positives, blank-line handling, the
+`--fail-on` exit codes, rule selection, and the JSON and GitHub output. CI runs them on Python 3.8, 3.10,
 3.12 and 3.13.
 
 ## Contributing

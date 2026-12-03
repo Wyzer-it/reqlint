@@ -1,0 +1,10 @@
+The system shall log all faults.
+When the door opens, the controller shall stop the motor.
+While in standby, the display shall be switched off.
+If the bus fails, then the ECU shall enter safe mode.
+Where a camera is fitted, the system shall record video.
+Upon receipt of a request, the server shall reply.
+The system shall respond when the user clicks save.
+Shall log all faults.
+The system shall log faults and shall notify the operator.
+When A, while B, if C, where D, the system shall act.
